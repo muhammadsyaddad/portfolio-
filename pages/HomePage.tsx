@@ -21,7 +21,11 @@ const CATEGORY_LABELS: Record<PortfolioItem["category"], string> = {
   canvas: "Canvas",
 };
 
-const CATEGORY_ORDER: PortfolioItem["category"][] = ["notes", "sains", "canvas"];
+const CATEGORY_ORDER: PortfolioItem["category"][] = [
+  "notes",
+  "sains",
+  "canvas",
+];
 
 const toTime = (date?: string) => {
   if (!date) return NaN;
@@ -150,14 +154,6 @@ const GraffitiName: React.FC = () => (
     className="graffiti flex flex-col items-center whitespace-nowrap pt-[0.1em] pb-[0.5em]"
     style={{ fontSize: "clamp(2.5rem, 12vw, 5.5rem)" }}
   >
-    <motion.img
-      src={catImg}
-      alt=""
-      aria-hidden="true"
-      variants={catVariants}
-      className="pointer-events-none select-none mb-[0.15em]"
-      style={{ width: "0.8em" }}
-    />
     <span
       className="relative inline-block"
       style={{ transform: "rotate(-4deg)" }}
@@ -229,7 +225,6 @@ const HomePage: React.FC = () => {
         .join(" · "),
     [items],
   );
-
 
   const contact = PERSONAL_DETAILS.find((d) => d.link?.startsWith("mailto:"));
   const whatIDo = PERSONAL_DETAILS.find((d) => d !== contact);
@@ -344,7 +339,8 @@ const HomePage: React.FC = () => {
         <motion.footer
           variants={afterListVariants}
           custom={listEnd + 0.3}
-          className="grid grid-cols-[6.5rem_1fr] sm:grid-cols-[8rem_1fr] gap-x-4 gap-y-1 text-base leading-relaxed">
+          className="grid grid-cols-[6.5rem_1fr] sm:grid-cols-[8rem_1fr] gap-x-4 gap-y-1 text-base leading-relaxed"
+        >
           {whatIDo && (
             <>
               <span>What I do:</span>
