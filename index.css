@@ -59,7 +59,7 @@ body {
 
 /* =====================================================
    GRAIN TEXTURE (ported from prabo/src/lib/poster-theme.ts)
-   Homepage only (.paper) — blog detail pages stay clean.
+   Every .paper page: homepage and blog detail pages.
    Tinted white + screen blend for the dark background.
    ===================================================== */
 body:has(.paper)::after {
@@ -227,7 +227,7 @@ html.lenis body {
 }
 
 /* =====================================================
-   RECEIPT HOMEPAGE (paper)
+   PAPER PAGES (homepage + blog detail)
    ===================================================== */
 .paper {
   --paper-color: var(--bg-color);
@@ -241,7 +241,7 @@ html.lenis body {
   color: var(--paper-color);
 }
 
-/* keep overscroll / rubber-band area paper-coloured on the homepage */
+/* keep overscroll / rubber-band area paper-coloured on .paper pages */
 body:has(.paper) {
   background-color: var(--bg-color);
 }

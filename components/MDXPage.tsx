@@ -50,7 +50,7 @@ const MDXPage: React.FC<MDXPageProps> = ({ category }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen w-full bg-[var(--bg-color)] text-[var(--text-color)] font-serif flex items-center justify-center">
+      <div className="paper min-h-screen w-full bg-[var(--bg-color)] text-[var(--text-color)] font-serif flex items-center justify-center">
         <div className="text-sm opacity-60">
           Loading...
         </div>
@@ -60,7 +60,7 @@ const MDXPage: React.FC<MDXPageProps> = ({ category }) => {
 
   if (error || !Content) {
     return (
-      <div className="min-h-screen w-full bg-[var(--bg-color)] text-[var(--text-color)] font-serif flex items-center justify-center">
+      <div className="paper min-h-screen w-full bg-[var(--bg-color)] text-[var(--text-color)] font-serif flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold mb-4">
             Content Not Found
@@ -86,7 +86,7 @@ const MDXPage: React.FC<MDXPageProps> = ({ category }) => {
   const date = currentItem?.date || "";
 
   return (
-    <div className="min-h-screen w-full bg-[var(--bg-color)] text-[var(--text-color)] font-serif">
+    <div className="paper min-h-screen w-full bg-[var(--bg-color)] text-[var(--text-color)] font-serif">
       <motion.div
         initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
