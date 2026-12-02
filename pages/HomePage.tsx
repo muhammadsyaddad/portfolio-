@@ -106,36 +106,147 @@ const ExternalLink: React.FC<{ href: string; children: React.ReactNode }> = ({
     href={href}
     target="_blank"
     rel="noopener noreferrer"
-    className="underline decoration-1 underline-offset-2 decoration-[#1c1a17]/40 hover:opacity-70 transition-opacity"
+    className="underline decoration-1 underline-offset-2 decoration-white/40 hover:opacity-70 transition-opacity"
   >
     {children}
   </a>
 );
 
 // --- Graffiti tag header ---
-// Static rotate/skew/offset live on a plain wrapper span so Motion's transform
-// (scale) on the inner span never overwrites them.
-const SPRAY_STAGGER = 0.15;
-
-const tagVariants: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: SPRAY_STAGGER } },
-};
-
-const sprayVariants: Variants = {
-  hidden: { opacity: 0, scale: 1.15, filter: "blur(6px)" },
-  show: {
-    opacity: 1,
-    scale: 1,
-    filter: "blur(0px)",
-    transition: { duration: 0.55, ease: EASE },
-  },
-};
-
-const TAG_WORDS = [
-  { text: "Muhammad", offset: "-0.35em", mt: "0" },
-  { text: "Syaddad", offset: "0.45em", mt: "0.12em" },
+// Intro: both words flick through different fonts, then settle on Fat Wandals.
+// Sans and serif alternate: with an odd fontShift one word is always serif
+// while the other is sans. `scale` keeps widths close to the final word.
+const SWITCH_FONTS = [
+  { family: "Bebas Neue", weight: 400, scale: 1.05 },
+  { family: "Playfair Display", weight: 900, scale: 0.76 },
+  { family: "Archivo Black", weight: 400, scale: 0.68 },
+  { family: "Abril Fatface", weight: 400, scale: 0.78 },
+  { family: "Rubik Mono One", weight: 400, scale: 0.54 },
+  { family: "Alfa Slab One", weight: 400, scale: 0.66 },
+  { family: "Space Grotesk", weight: 700, scale: 0.76 },
+  { family: "Instrument Serif", weight: 400, scale: 0.95 },
 ] as const;
+
+type SwitchFont = (typeof SWITCH_FONTS)[number];
+
+const SWITCH_INTERVAL_MS = 80;
+const FONT_WAIT_MS = 1500;
+
+// `switches` = number of fonts shown before the final one.
+// `fontShift` offsets the second word so the two never share a font.
+const TAG_WORDS = [
+  { text: "Muhammad", offset: "-0.35em", mt: "0", switches: 10, fontShift: 0 },
+  {
+    text: "Syaddad",
+    offset: "0.45em",
+    mt: "0.12em",
+    switches: 13,
+    fontShift: 3,
+  },
+] as const;
+
+const LAST_STEP = Math.max(...TAG_WORDS.map((word) => word.switches));
+
+// Random box behind each letter during the intro. The outline keeps the black
+// box visible on the near-black page.
+const BOX_STYLES = [
+  { background: "#ffffff", color: "#0f0f0f" },
+  { background: "#bdbdbd", color: "#0f0f0f" },
+  { background: "#4a4a4a", color: "#ffffff" },
+  {
+    background: "#000000",
+    color: "#ffffff",
+    boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.6)",
+  },
+] as const;
+
+const BOX_CHANCE = 0.55;
+
+type Box = (typeof BOX_STYLES)[number] | undefined;
+
+// A letter never gets the same box twice in a row; each word has at least one.
+const randomBoxes = (length: number, previous: Box[] = []): Box[] => {
+  const pick = (i: number): Box => {
+    const options = BOX_STYLES.filter((box) => box !== previous[i]);
+    return options[Math.floor(Math.random() * options.length)];
+  };
+  const boxes = Array.from({ length }, (_, i) =>
+    Math.random() < BOX_CHANCE ? pick(i) : undefined,
+  );
+  if (!boxes.some(Boolean)) {
+    const i = Math.floor(Math.random() * length);
+    boxes[i] = pick(i);
+  }
+  return boxes;
+};
+
+// One set of boxes per word.
+const nextBoxes = (previous: Box[][] = []): Box[][] =>
+  TAG_WORDS.map((word, w) => randomBoxes(word.text.length, previous[w]));
+
+// step -1 = waiting for fonts, LAST_STEP = every word is in its final font.
+const useFontSwitch = (skip: boolean) => {
+  const [step, setStep] = useState(skip ? LAST_STEP : -1);
+  const [fonts, setFonts] = useState<SwitchFont[]>([]);
+  const [boxes, setBoxes] = useState<Box[][]>([]);
+
+  useEffect(() => {
+    if (skip) {
+      setStep(LAST_STEP);
+      return;
+    }
+    let cancelled = false;
+    let timer: number | undefined;
+    const loaded = new Set<SwitchFont>();
+
+    const loads = SWITCH_FONTS.map((font) =>
+      document.fonts
+        .load(`${font.weight} 48px "${font.family}"`, RECEIPT_TITLE)
+        .then((faces) => {
+          if (faces.length > 0) loaded.add(font);
+        })
+        .catch(() => {}),
+    );
+    const finalFont = document.fonts
+      .load('400 48px "Fat Wandals"', RECEIPT_TITLE)
+      .catch(() => {});
+    let waitTimer: number | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      waitTimer = window.setTimeout(resolve, FONT_WAIT_MS);
+    });
+
+    Promise.race([Promise.all([...loads, finalFont]), timeout]).then(() => {
+      window.clearTimeout(waitTimer);
+      if (cancelled) return;
+      const ready = SWITCH_FONTS.filter((font) => loaded.has(font));
+      // fontShift (3) only keeps the words different with more than 3 fonts.
+      if (ready.length < 4) {
+        setStep(LAST_STEP);
+        return;
+      }
+      setFonts(ready);
+      let current = 0;
+      let currentBoxes = nextBoxes();
+      setBoxes(currentBoxes);
+      setStep(current);
+      timer = window.setInterval(() => {
+        current += 1;
+        currentBoxes = nextBoxes(currentBoxes);
+        setBoxes(currentBoxes);
+        setStep(current);
+        if (current >= LAST_STEP) window.clearInterval(timer);
+      }, SWITCH_INTERVAL_MS);
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(waitTimer);
+      window.clearInterval(timer);
+    };
+  }, [skip]);
+
+  return { step, fonts, boxes };
+};
 
 const catVariants: Variants = {
   hidden: { opacity: 0, scale: 0.8, rotate: -6 },
@@ -147,36 +258,71 @@ const catVariants: Variants = {
   },
 };
 
-const GraffitiName: React.FC = () => (
-  <motion.h1
-    aria-label={RECEIPT_TITLE}
-    variants={tagVariants}
-    className="graffiti flex flex-col items-center whitespace-nowrap pt-[0.1em] pb-[0.5em]"
-    style={{ fontSize: "clamp(2.5rem, 12vw, 5.5rem)" }}
-  >
-    <span
-      className="relative inline-block"
-      style={{ transform: "rotate(-4deg)" }}
+const GraffitiName: React.FC = () => {
+  const reduceMotion = useReducedMotion();
+  const { step, fonts, boxes } = useFontSwitch(!!reduceMotion);
+
+  return (
+    <h1
+      aria-label={RECEIPT_TITLE}
+      className="graffiti flex flex-col items-center whitespace-nowrap pt-[0.1em] pb-[0.5em]"
+      style={{ fontSize: "clamp(2.5rem, 12vw, 5.5rem)" }}
     >
-      {TAG_WORDS.map((word) => (
-        <span
-          key={word.text}
-          aria-hidden="true"
-          className="relative block w-fit mx-auto"
-          style={{
-            color: "#111",
-            transform: `translateX(${word.offset})`,
-            marginTop: word.mt,
-          }}
-        >
-          <motion.span variants={sprayVariants} className="inline-block">
-            {word.text}
-          </motion.span>
-        </span>
-      ))}
-    </span>
-  </motion.h1>
-);
+      <span
+        className="relative inline-block"
+        style={{ transform: "rotate(-4deg)" }}
+      >
+        {TAG_WORDS.map((word, wordIndex) => {
+          const settled = step >= word.switches;
+          const font =
+            !settled && step >= 0
+              ? fonts[(step + word.fontShift) % fonts.length]
+              : undefined;
+          return (
+            <span
+              key={word.text}
+              aria-hidden="true"
+              className="relative block w-fit mx-auto"
+              style={{
+                color: "#fff",
+                transform: `translateX(${word.offset})`,
+                marginTop: word.mt,
+              }}
+            >
+              {/* Final word always holds the space, so the layout never jumps */}
+              <span
+                className="inline-block"
+                style={{ visibility: settled ? "visible" : "hidden" }}
+              >
+                {word.text}
+              </span>
+              {font && (
+                <span
+                  className="absolute inset-0 flex items-center justify-center"
+                  style={{
+                    fontFamily: `"${font.family}"`,
+                    fontWeight: font.weight,
+                    fontSize: `${font.scale}em`,
+                  }}
+                >
+                  {Array.from(word.text).map((letter, i) => (
+                    <span
+                      key={i}
+                      className="inline-block px-[0.05em] py-[0.04em]"
+                      style={boxes[wordIndex]?.[i]}
+                    >
+                      {letter}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </span>
+          );
+        })}
+      </span>
+    </h1>
+  );
+};
 
 const HomePage: React.FC = () => {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -353,7 +499,7 @@ const HomePage: React.FC = () => {
               <span className="break-all text-right">
                 <a
                   href={contact.link}
-                  className="underline decoration-1 underline-offset-2 decoration-[#1c1a17]/40 hover:opacity-70 transition-opacity"
+                  className="underline decoration-1 underline-offset-2 decoration-white/40 hover:opacity-70 transition-opacity"
                 >
                   {contact.value}
                 </a>
